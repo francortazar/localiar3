@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Pago de Reserva - Localiar</title>
+
+<style>
+
+body{
+font-family:Arial;
+background:#f4f4f4;
+margin:0;
+}
+
+header{
+background:#3483fa;
+color:white;
+padding:15px;
+font-size:20px;
+}
+
+.container{
+max-width:600px;
+margin:auto;
+background:white;
+padding:20px;
+margin-top:40px;
+border-radius:8px;
+box-shadow:0 0 5px rgba(0,0,0,0.1);
+}
+
+.resumen p{
+margin:5px 0;
+}
+
+.total{
+font-size:20px;
+font-weight:bold;
+margin-top:15px;
+}
+
+select{
+padding:8px;
+width:100%;
+margin-top:10px;
+}
+
+button{
+margin-top:15px;
+padding:10px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+width:100%;
+font-weight:bold;
+}
+
+.btn-pagar{
+background:#3483fa;
+color:white;
+}
+
+.btn-transfer{
+background:#28a745;
+color:white;
+}
+
+.transfer-box{
+background:#f0f0f0;
+padding:15px;
+border-radius:6px;
+margin-top:15px;
+display:none;
+}
+
+input[type=file]{
+margin-top:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>Pago de Reserva</header>
+
+<div class="container">
+
+<h2 id="titulo"></h2>
+
+<div class="resumen">
+
+<p><strong>Días reservados:</strong> <span id="dias"></span></p>
+
+<p><strong>Precio por día:</strong> $<span id="precioDia"></span></p>
+
+<p><strong>Subtotal alquiler:</strong> $<span id="subtotal"></span></p>
+
+<p><strong>Comisión Localiar (8%):</strong> $<span id="comision"></span></p>
+
+<p><strong>Garantía reembolsable:</strong> $<span id="garantia"></span></p>
+
+<p class="total">Total a pagar: $<span id="total"></span></p>
+
+</div>
+
+<h3>Elegir cuotas</h3>
+
+<select id="cuotas">
+
+<option value="1">1 cuota sin interés</option>
+<option value="3">3 cuotas (10% interés)</option>
+<option value="6">6 cuotas (20% interés)</option>
+<option value="12">12 cuotas (35% interés)</option>
+
+</select>
+
+<p style="margin-top:10px;">
+Total con cuotas: <strong>$<span id="totalCuotas"></span></strong>
+</p>
+
+<button class="btn-pagar" id="btnMercadoPago">
+Pagar con Mercado Pago
+</button>
+
+<button class="btn-transfer" id="btnTransfer">
+Pagar por transferencia
+</button>
+
+<div class="transfer-box" id="transferBox">
+
+<p><strong>Alias:</strong> calulasas</p>
+
+<p><strong>CVU:</strong> 0000003100039047235359</p>
+
+<p style="font-size:14px;color:#555;">
+Después de realizar la transferencia adjunta el comprobante.
+</p>
+
+<p><strong>Adjuntar comprobante</strong></p>
+
+<input type="file" id="comprobantePago" accept="image/*,.pdf">
+
+<button id="confirmarTransfer">
+Enviar comprobante
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+const reserva = JSON.parse(localStorage.getItem("reserva_data"));
+
+if(!reserva){
+
+alert("No hay reserva para pagar");
+window.location.href="index.html";
+
+}
+
+const subtotal = reserva.subtotal;
+const comision = subtotal * 0.08;
+const garantia = reserva.garantia;
+const total = subtotal + comision + garantia;
+
+document.getElementById("titulo").textContent = reserva.titulo;
+document.getElementById("dias").textContent = reserva.dias.join(", ");
+document.getElementById("precioDia").textContent = reserva.precioPorDia;
+document.getElementById("subtotal").textContent = subtotal.toFixed(2);
+document.getElementById("comision").textContent = comision.toFixed(2);
+document.getElementById("garantia").textContent = garantia.toFixed(2);
+document.getElementById("total").textContent = total.toFixed(2);
+
+const cuotasSelect = document.getElementById("cuotas");
+const totalCuotasSpan = document.getElementById("totalCuotas");
+
+function calcularCuotas(){
+
+let cuotas = Number(cuotasSelect.value);
+
+let interes = 0;
+
+if(cuotas == 3) interes = 0.10;
+if(cuotas == 6) interes = 0.20;
+if(cuotas == 12) interes = 0.35;
+
+const totalFinal = total * (1 + interes);
+
+totalCuotasSpan.textContent = totalFinal.toFixed(2);
+
+}
+
+cuotasSelect.addEventListener("change", calcularCuotas);
+
+calcularCuotas();
+
+document.getElementById("btnMercadoPago").onclick = ()=>{
+
+alert("Serás redirigido a Mercado Pago para completar el pago.");
+
+window.open("https://www.mercadopago.com.ar","_blank");
+
+};
+
+document.getElementById("btnTransfer").onclick = ()=>{
+
+document.getElementById("transferBox").style.display="block";
+
+};
+
+document.getElementById("confirmarTransfer").onclick = ()=>{
+
+const fileInput = document.getElementById("comprobantePago");
+
+if(!fileInput.files.length){
+
+alert("Debes adjuntar el comprobante de pago");
+
+return;
+
+}
+
+const file = fileInput.files[0];
+
+const reader = new FileReader();
+
+reader.onload = function(e){
+
+const comprobante = e.target.result;
+
+let comprobantes = JSON.parse(localStorage.getItem("comprobantes_pagos") || "[]");
+
+comprobantes.push({
+
+fecha: new Date().toISOString(),
+titulo: reserva.titulo,
+dias: reserva.dias,
+monto: total,
+comprobante: comprobante
+
+});
+
+localStorage.setItem("comprobantes_pagos", JSON.stringify(comprobantes));
+
+alert("Comprobante enviado. Tu reserva quedará pendiente de verificación.");
+
+localStorage.removeItem("reserva_data");
+
+window.location.href="usuario.html";
+
+};
+
+reader.readAsDataURL(file);
+
+};
+
+</script>
+
+</body>
+</html>
